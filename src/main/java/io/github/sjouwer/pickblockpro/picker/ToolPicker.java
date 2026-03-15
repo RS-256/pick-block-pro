@@ -4,34 +4,34 @@ import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.config.ModConfig;
 import io.github.sjouwer.pickblockpro.util.*;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.BrushableBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.text.Text;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BrushableBlock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.Arrays;
 import java.util.List;
 
-import static net.minecraft.entity.player.PlayerInventory.MAIN_SIZE;
+import static net.minecraft.world.entity.player.Inventory.INVENTORY_SIZE;
 import static io.github.sjouwer.pickblockpro.util.EnchantmentUtil.getLevel;
 
 public class ToolPicker {
-    private static final MinecraftClient client = MinecraftClient.getInstance();
+    private static final Minecraft client = Minecraft.getInstance();
     private static final ModConfig config = PickBlockPro.getConfig();
     private static final List<Block> shearable = Arrays.asList(
             Blocks.COBWEB, Blocks.VINE, Blocks.CAVE_VINES, Blocks.CAVE_VINES_PLANT, Blocks.WEEPING_VINES,
@@ -46,7 +46,7 @@ public class ToolPicker {
      * Provide the player with the best tool to break the block or kill the entity they are looking at
      */
     public static void pickTool() {
-        if (client.player == null || client.world == null) {
+        if (client.player == null || client.level == null) {
             PickBlockPro.LOGGER.error("Pick Tool called outside of play; no world and/or player");
             return;
         }
@@ -64,37 +64,37 @@ public class ToolPicker {
         }
         else {
             BlockPos blockPos = ((BlockHitResult) hit).getBlockPos();
-            BlockState state = client.world.getBlockState(blockPos);
+            BlockState state = client.level.getBlockState(blockPos);
             giveOrSwitchTool(state);
         }
     }
 
     private static ItemStack findBestTool(BlockState state) {
-        PlayerInventory inventory = client.player.getInventory();
+        Inventory inventory = client.player.getInventory();
 
         ItemStack bestTool = ItemStack.EMPTY;
         boolean foundTool = false;
         float bestToolScore = -1;
-        for (int i = 0; i < MAIN_SIZE; i++) {
-            ItemStack stack = inventory.getStack(i);
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            ItemStack stack = inventory.getItem(i);
             if (!isSuitableTool(stack, state)) {
                 continue;
             }
 
             foundTool = true;
-            if (stack.getDamage() > 0 && stack.getMaxDamage() - stack.getDamage() <= config.durabilityThreshold()) {
+            if (stack.getDamageValue() > 0 && stack.getMaxDamage() - stack.getDamageValue() <= config.durabilityThreshold()) {
                 continue;
             }
 
             float score = calculateToolScore(stack, state);
-            if (score > bestToolScore || (!bestTool.isEmpty() && score == bestToolScore && stack.getDamage() < bestTool.getDamage())) {
+            if (score > bestToolScore || (!bestTool.isEmpty() && score == bestToolScore && stack.getDamageValue() < bestTool.getDamageValue())) {
                 bestTool = stack;
                 bestToolScore = score;
             }
         }
 
         if (foundTool && bestTool.isEmpty()) {
-            InfoProvider.sendWarning(Text.translatable("text.pickblockpro.message.allToolsBelowThreshold"));
+            InfoProvider.sendWarning(Component.translatable("text.pickblockpro.message.allToolsBelowThreshold"));
         }
 
         return bestTool;
@@ -102,31 +102,31 @@ public class ToolPicker {
 
     @SuppressWarnings("deprecation")
     private static boolean isSuitableTool(ItemStack stack, BlockState state) {
-        if (stack.isOf(Items.SHEARS) && (state.isIn(BlockTags.WOOL) || shearable.contains(state.getBlock()))) {
+        if (stack.is(Items.SHEARS) && (state.is(BlockTags.WOOL) || shearable.contains(state.getBlock()))) {
             return true;
         }
-        if (stack.isIn(ItemTags.SWORDS) && state.isOf(Blocks.BAMBOO)) {
+        if (stack.is(ItemTags.SWORDS) && state.is(Blocks.BAMBOO)) {
             return true;
         }
-        if (stack.isOf(Items.BUCKET) && (state.isLiquid() || state.isOf(Blocks.POWDER_SNOW))) {
+        if (stack.is(Items.BUCKET) && (state.liquid() || state.is(Blocks.POWDER_SNOW))) {
             return true;
         }
-        if (stack.isOf(Items.BRUSH) && state.getBlock() instanceof BrushableBlock) {
+        if (stack.is(Items.BRUSH) && state.getBlock() instanceof BrushableBlock) {
             return true;
         }
-        return stack.isSuitableFor(state);
+        return stack.isCorrectToolForDrops(state);
     }
 
     private static float calculateToolScore(ItemStack stack, BlockState state) {
         float score = 0;
 
-        if (stack.isIn(ItemTags.SWORDS) && state.isOf(Blocks.BAMBOO) && config.preferSwordForBamboo()
-                || stack.isOf(Items.SHEARS) && shearable.contains(state.getBlock())
+        if (stack.is(ItemTags.SWORDS) && state.is(Blocks.BAMBOO) && config.preferSwordForBamboo()
+                || stack.is(Items.SHEARS) && shearable.contains(state.getBlock())
                 || state.getBlock() instanceof BrushableBlock) {
             score += 100000000;
         }
 
-        score += stack.getMiningSpeedMultiplier(state) * stack.getMaxDamage() * 1000;
+        score += stack.getDestroySpeed(state) * stack.getMaxDamage() * 1000;
 
         if (config.preferSilkTouch()) {
             score += getLevel(Enchantments.SILK_TOUCH, stack) * 400;
@@ -157,7 +157,7 @@ public class ToolPicker {
      */
     public static void giveTool(Tools tool) {
         if (!client.player.isCreative()) {
-            InfoProvider.sendError(Text.translatable("text.pickblockpro.message.creativeRequired"));
+            InfoProvider.sendError(Component.translatable("text.pickblockpro.message.creativeRequired"));
             return;
         }
 
@@ -191,28 +191,28 @@ public class ToolPicker {
 
     @SuppressWarnings("deprecation")
     private static Tools getMostSuitableTool(BlockState state) {
-        if (state.isIn(BlockTags.WOOL) || shearable.contains(state.getBlock())) {
+        if (state.is(BlockTags.WOOL) || shearable.contains(state.getBlock())) {
             return Tools.SHEARS;
         }
-        if (state.isOf(Blocks.BAMBOO) && config.preferSwordForBamboo()) {
+        if (state.is(Blocks.BAMBOO) && config.preferSwordForBamboo()) {
             return Tools.SWORD;
         }
         if (state.getBlock() instanceof BrushableBlock) {
             return Tools.BRUSH;
         }
-        if (state.isLiquid() || state.isOf(Blocks.POWDER_SNOW)) {
+        if (state.liquid() || state.is(Blocks.POWDER_SNOW)) {
             return Tools.BUCKET;
         }
-        if (state.isIn(BlockTags.PICKAXE_MINEABLE)) {
+        if (state.is(BlockTags.MINEABLE_WITH_PICKAXE)) {
             return Tools.PICKAXE;
         }
-        if (state.isIn(BlockTags.AXE_MINEABLE)) {
+        if (state.is(BlockTags.MINEABLE_WITH_AXE)) {
             return Tools.AXE;
         }
-        if (state.isIn(BlockTags.SHOVEL_MINEABLE)) {
+        if (state.is(BlockTags.MINEABLE_WITH_SHOVEL)) {
             return Tools.SHOVEL;
         }
-        if (state.isIn(BlockTags.HOE_MINEABLE)) {
+        if (state.is(BlockTags.MINEABLE_WITH_HOE)) {
             return Tools.HOE;
         }
 
@@ -221,12 +221,12 @@ public class ToolPicker {
 
     public static void addConfiguredToolsToOpUtilities() {
         if (config.addToolsToOpUtilities() && config.enchantTools()) {
-            ItemGroupEvents.modifyEntriesEvent(ItemGroups.OPERATOR).register(entries -> {
+            ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> {
                 for(Tools tool : Tools.values()) {
                     if (tool == Tools.BUCKET || tool == Tools.SWORD && config.addWeaponsToOpUtilities()) {
                         continue;
                     }
-                    entries.add(config.getToolItemStack(tool));
+                    entries.accept(config.getToolItemStack(tool));
                 }
             });
         }

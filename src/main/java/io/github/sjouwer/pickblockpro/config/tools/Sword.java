@@ -1,12 +1,12 @@
 package io.github.sjouwer.pickblockpro.config.tools;
 
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.Tooltip;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Items;
 
 public class Sword extends Tool {
     @Tooltip
-    String item = Registries.ITEM.getId(Items.NETHERITE_SWORD).toString();
+    String item = BuiltInRegistries.ITEM.getKey(Items.NETHERITE_SWORD).toString();
     int unbreaking = 3;
     int sharpness = 5;
     int sweeping_edge = 3;

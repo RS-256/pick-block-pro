@@ -1,10 +1,10 @@
 package io.github.sjouwer.pickblockpro;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.sjouwer.pickblockpro.picker.*;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 public class KeyBindings {
@@ -20,22 +20,22 @@ public class KeyBindings {
     }
 
     private static void registerPickIdKey() {
-        KeyBinding idPickerKey = new KeyBinding(BASE_KEY + ".idPicker", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
+        KeyMapping idPickerKey = new KeyMapping(BASE_KEY + ".idPicker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
         KeyBindingHelper.registerKeyBinding(idPickerKey);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (idPickerKey.wasPressed()) {
+            while (idPickerKey.consumeClick()) {
                 IdPicker.pickId();
             }
         });
     }
 
     private static void registerPickToolKey() {
-        KeyBinding toolPickerKey = new KeyBinding(BASE_KEY + ".toolPicker", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
+        KeyMapping toolPickerKey = new KeyMapping(BASE_KEY + ".toolPicker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
         KeyBindingHelper.registerKeyBinding(toolPickerKey);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (toolPickerKey.wasPressed()) {
+            while (toolPickerKey.consumeClick()) {
                 ToolPicker.pickTool();
             }
         });

@@ -1,23 +1,18 @@
 package io.github.sjouwer.pickblockpro.util;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.enchantment.effect.EnchantmentEffectEntry;
-import net.minecraft.enchantment.effect.EnchantmentValueEffect;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.loot.condition.EntityPropertiesLootCondition;
-import net.minecraft.predicate.entity.EntityPredicate;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.advancements.critereon.EntityPredicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.*;
+import net.minecraft.world.item.enchantment.effects.EnchantmentValueEffect;
+import net.minecraft.world.level.storage.loot.predicates.LootItemEntityPropertyCondition;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -25,48 +20,48 @@ import java.util.List;
 import java.util.Optional;
 
 public class EnchantmentUtil {
-    private static final MinecraftClient client = MinecraftClient.getInstance();
+    private static final Minecraft client = Minecraft.getInstance();
 
     private EnchantmentUtil() {
     }
 
-    public static RegistryEntry<Enchantment> getRegistryEntry(String name) {
-        return getRegistryEntry(Identifier.tryParse(name));
+    public static Holder<Enchantment> getHolder(String name) {
+        return getHolder(ResourceLocation.tryParse(name));
     }
 
-    public static RegistryEntry<Enchantment> getRegistryEntry(RegistryKey<Enchantment> key) {
-        return getRegistryEntry(key.getValue());
+    public static Holder<Enchantment> getHolder(ResourceKey<Enchantment> key) {
+        return getHolder(key.location());
     }
 
-    public static RegistryEntry<Enchantment> getRegistryEntry(Identifier id) {
-        if (client.world == null) {
+    public static Holder<Enchantment> getHolder(ResourceLocation resourceLocation) {
+        if (client.level == null) {
             return null;
         }
 
-        Optional<Registry<Enchantment>> registry = client.world.getRegistryManager().getOptional(RegistryKeys.ENCHANTMENT);
+        Optional<Registry<Enchantment>> registry = client.level.registryAccess().lookup(Registries.ENCHANTMENT);
         if (registry.isEmpty()) {
             return null;
         }
 
-        Optional<RegistryEntry.Reference<Enchantment>> enchantment = registry.get().getEntry(id);
+        Optional<Holder.Reference<Enchantment>> enchantment = registry.get().get(resourceLocation);
         return enchantment.orElse(null);
     }
 
-    public static int getLevel(RegistryKey<Enchantment> enchantmentKey, ItemStack stack) {
-        return EnchantmentHelper.getLevel(getRegistryEntry(enchantmentKey), stack);
+    public static int getLevel(ResourceKey<Enchantment> enchantmentKey, ItemStack stack) {
+        return EnchantmentHelper.getItemEnchantmentLevel(getHolder(enchantmentKey), stack);
     }
 
-    public static int getLevel(ItemEnchantmentsComponent.Builder enchantmentsBuilder, RegistryKey<Enchantment> key) {
-        return enchantmentsBuilder.getLevel(getRegistryEntry(key));
+    public static int getLevel(ItemEnchantments.Mutable enchantmentsMutable, ResourceKey<Enchantment> key) {
+        return enchantmentsMutable.getLevel(getHolder(key));
     }
 
-    public static boolean isVanillaEnchantment(Identifier id) {
+    public static boolean isVanillaEnchantment(ResourceLocation resourceLocation) {
         try {
             Field[] enchantments = Enchantments.class.getDeclaredFields();
             for(Field enchantment: enchantments) {
-                if (enchantment.getType().equals(RegistryKey.class)) {
-                    RegistryKey<?> key = (RegistryKey<?>) enchantment.get(Enchantments.class);
-                    if (key.getValue().equals(id)) return true;
+                if (enchantment.getType().equals(ResourceKey.class)) {
+                    ResourceKey<?> key = (ResourceKey<?>) enchantment.get(Enchantments.class);
+                    if (key.location().equals(resourceLocation)) return true;
                 }
             }
         }
@@ -80,22 +75,22 @@ public class EnchantmentUtil {
     public static double getItemEnchantmentsTotalDamage(ItemStack stack, EntityType<?> entityType) {
         List<Double> damage = new ArrayList<>();
         EnchantmentHelper
-                .getEnchantments(stack)
-                .getEnchantments()
-                .forEach(en -> en.value().getEffect(EnchantmentEffectComponentTypes.DAMAGE)
-                .forEach(ef -> damage.add(getEffectDamage(ef, EnchantmentHelper.getLevel(en, stack), entityType))));
+                .getEnchantmentsForCrafting(stack)
+                .keySet()
+                .forEach(en -> en.value().getEffects(EnchantmentEffectComponents.DAMAGE)
+                .forEach(ef -> damage.add(getEffectDamage(ef, EnchantmentHelper.getItemEnchantmentLevel(en, stack), entityType))));
 
         return damage.stream().reduce(0d, Double::sum);
     }
 
-    public static double getEffectDamage(EnchantmentEffectEntry<EnchantmentValueEffect> effectEntry, int level, EntityType<?> entityType) {
-        float effectDamage = effectEntry.effect().apply(level, Random.create(), 0);
+    public static double getEffectDamage(ConditionalEffect<EnchantmentValueEffect> effectEntry, int level, EntityType<?> entityType) {
+        float effectDamage = effectEntry.effect().process(level, RandomSource.create(), 0);
 
-        if (effectEntry.requirements().isPresent() && effectEntry.requirements().get() instanceof EntityPropertiesLootCondition condition) {
+        if (effectEntry.requirements().isPresent() && effectEntry.requirements().get() instanceof LootItemEntityPropertyCondition condition) {
             if (condition.predicate().isPresent()) {
                 EntityPredicate predicate = condition.predicate().get();
-                if (predicate.type().isPresent()) {
-                    return predicate.type().get().matches(entityType) ? effectDamage : 0;
+                if (predicate.entityType().isPresent()) {
+                    return predicate.entityType().get().matches(entityType) ? effectDamage : 0;
                 }
             }
         }

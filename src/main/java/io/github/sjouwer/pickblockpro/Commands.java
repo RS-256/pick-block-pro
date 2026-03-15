@@ -7,7 +7,7 @@ import io.github.sjouwer.pickblockpro.picker.WeaponPicker;
 import io.github.sjouwer.pickblockpro.picker.WeaponPicker.Weapons;
 import io.github.sjouwer.pickblockpro.util.InfoProvider;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.*;
 
@@ -21,7 +21,7 @@ public class Commands {
                         .then(literal("reload")
                                 .executes(ctx -> {
                                     if (!PickBlockOverrides.parseOverrides()) {
-                                        InfoProvider.sendError(Text.literal("Failed to reload overrides, see log file for more info"));
+                                        InfoProvider.sendError(Component.literal("Failed to reload overrides, see log file for more info"));
                                     }
                                     return 1;
                                 }))));

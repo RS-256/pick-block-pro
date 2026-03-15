@@ -9,17 +9,17 @@ import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.util.InfoProvider;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.command.argument.ItemStringReader;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.BuiltinRegistries;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 
 import java.io.File;
 import java.io.FileReader;
@@ -66,7 +66,7 @@ public class PickBlockOverrides {
                 return false;
             }
 
-            ItemStringReader itemReader = new ItemStringReader(BuiltinRegistries.createWrapperLookup());
+            ItemParser itemReader = new ItemParser(VanillaRegistries.createLookup());
             Map<String, JsonElement> objectMap = new HashMap<>();
             rootElement.getAsJsonObject().entrySet().forEach(s -> objectMap.put(s.getKey(), s.getValue()));
 
@@ -75,7 +75,7 @@ public class PickBlockOverrides {
                 parseBlockOverrides(blockOverridesElement, itemReader);
             }
             else {
-                InfoProvider.sendMessage(Text.literal("No Block Overrides found"));
+                InfoProvider.sendMessage(Component.literal("No Block Overrides found"));
             }
 
             JsonElement entityOverridesElement = objectMap.get("Entity to ItemStack");
@@ -83,7 +83,7 @@ public class PickBlockOverrides {
                 parseEntityOverrides(entityOverridesElement, itemReader);
             }
             else {
-                InfoProvider.sendMessage(Text.literal("No Entity Overrides found"));
+                InfoProvider.sendMessage(Component.literal("No Entity Overrides found"));
             }
 
             return true;
@@ -105,7 +105,7 @@ public class PickBlockOverrides {
         return false;
     }
 
-    private static void parseBlockOverrides(JsonElement blockOverridesElement, ItemStringReader itemReader) {
+    private static void parseBlockOverrides(JsonElement blockOverridesElement, ItemParser itemReader) {
         blockOverrides.clear();
         errors = 0;
         LinkedHashMap<String, String> overrideMap = gson.fromJson(blockOverridesElement, new TypeToken<LinkedHashMap<String, String>>(){}.getType());
@@ -120,7 +120,7 @@ public class PickBlockOverrides {
         sendResultMessage("block", blockOverrides.size(), errors);
     }
 
-    private static void parseEntityOverrides(JsonElement entityOverridesElement, ItemStringReader itemReader) {
+    private static void parseEntityOverrides(JsonElement entityOverridesElement, ItemParser itemReader) {
         entityOverrides.clear();
         errors = 0;
         LinkedHashMap<String, String> overrideMap = gson.fromJson(entityOverridesElement, new TypeToken<LinkedHashMap<String, String>>(){}.getType());
@@ -136,19 +136,19 @@ public class PickBlockOverrides {
     }
 
     private static void sendResultMessage(String type, int overrides, int errors) {
-        MutableText message = Text.literal("Loaded ").formatted(Formatting.DARK_GREEN);
-        message.append(Text.literal(String.valueOf(overrides)).formatted(Formatting.WHITE));
-        message.append(Text.literal(" " + type + (overrides == 1 ? " override" : " overrides") + " and encountered ").formatted(Formatting.DARK_GREEN));
-        message.append(Text.literal(String.valueOf(errors)).formatted(Formatting.WHITE));
-        message.append(Text.literal(" error" + (errors == 1 ? "" : "s")).formatted(Formatting.DARK_GREEN));
+        MutableComponent message = Component.literal("Loaded ").withStyle(ChatFormatting.GREEN);
+        message.append(Component.literal(String.valueOf(overrides)).withStyle(ChatFormatting.WHITE));
+        message.append(Component.literal(" " + type + (overrides == 1 ? " override" : " overrides") + " and encountered ").withStyle(ChatFormatting.DARK_GREEN));
+        message.append(Component.literal(String.valueOf(errors)).withStyle(ChatFormatting.WHITE));
+        message.append(Component.literal(" error" + (errors == 1 ? "" : "s")).withStyle(ChatFormatting.DARK_GREEN));
         InfoProvider.sendMessage(message);
     }
 
     private static Block idToBlock(String id) {
-        Identifier identifier = stringToId(id);
-        Block block = Registries.BLOCK.get(identifier);
+        ResourceLocation resourceLocation = stringToId(id);
+        Block block = BuiltInRegistries.BLOCK.getValue(resourceLocation);
         if (block.equals(Blocks.AIR)) {
-            InfoProvider.sendWarning(Text.literal("Failed to parse Block ID: " + id));
+            InfoProvider.sendWarning(Component.literal("Failed to parse Block ID: " + id));
             errors++;
             return null;
         }
@@ -156,39 +156,39 @@ public class PickBlockOverrides {
     }
 
     private static EntityType<?> idToEntity(String id) {
-        Optional<EntityType<?>> entity = EntityType.get(id);
+        Optional<EntityType<?>> entity = EntityType.byString(id);
         if (entity.isPresent()) {
             return entity.get();
         }
         else {
-            InfoProvider.sendWarning(Text.literal("Failed to parse Entity ID: " + id));
+            InfoProvider.sendWarning(Component.literal("Failed to parse Entity ID: " + id));
             errors++;
             return null;
         }
     }
 
-    private static ItemStack idToItemStack(String id, ItemStringReader itemReader) {
+    private static ItemStack idToItemStack(String id, ItemParser itemParser) {
         try {
-            ItemStringReader.ItemResult itemResult = itemReader.consume(new StringReader(id));
+            ItemParser.ItemResult itemResult = itemParser.parse(new StringReader(id));
             ItemStack stack = new ItemStack(itemResult.item());
-            stack.applyChanges(itemResult.components());
+            stack.applyComponentsAndValidate(itemResult.components());
 
             return stack;
         }
         catch (CommandSyntaxException e) {
-            InfoProvider.sendWarning(Text.literal("Failed to parse item: " + id));
-            InfoProvider.sendError(Text.literal(e.getMessage()));
+            InfoProvider.sendWarning(Component.literal("Failed to parse item: " + id));
+            InfoProvider.sendError(Component.literal(e.getMessage()));
             errors++;
         }
 
         return ItemStack.EMPTY;
     }
 
-    private static Identifier stringToId(String id) {
-        Identifier identifier = Identifier.tryParse(id);
-        if (identifier == null) {
-            return Identifier.of("minecraft:air");
+    private static ResourceLocation stringToId(String id) {
+        ResourceLocation resourceLocation = ResourceLocation.tryParse(id);
+        if (resourceLocation == null) {
+            return ResourceLocation.parse("minecraft:air");
         }
-        return identifier;
+        return resourceLocation;
     }
 }

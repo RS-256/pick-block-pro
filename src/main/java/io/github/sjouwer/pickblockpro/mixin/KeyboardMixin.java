@@ -2,12 +2,12 @@ package io.github.sjouwer.pickblockpro.mixin;
 
 import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.picker.IdPicker;
-import net.minecraft.client.Keyboard;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.KeyboardHandler;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,17 +15,17 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.lwjgl.glfw.GLFW;
 
-@Mixin(Keyboard.class)
+@Mixin(KeyboardHandler.class)
 public class KeyboardMixin {
     @Unique
-    private final MinecraftClient client = MinecraftClient.getInstance();
+    private final Minecraft client = Minecraft.getInstance();
 
     /**
      * Mixin to provide the item ID directly in chat when using CTRL + hotbarslot when chat is open
      */
-    @Inject(method = "onKey", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     public void getHotbarItemId(long window, int key, int scancode, int action, int modifiers, final CallbackInfo info) {
-        Screen screen = client.currentScreen;
+        Screen screen = client.screen;
         if (PickBlockPro.getConfig().hotbarPickerEnabled() &&
                 screen instanceof ChatScreen &&
                 Screen.hasControlDown() &&
@@ -36,10 +36,10 @@ public class KeyboardMixin {
                 key <= GLFW.GLFW_KEY_9 &&
                 client.player != null) {
 
-            ItemStack itemStack = client.player.getInventory().getStack(key == GLFW.GLFW_KEY_0 ? PlayerInventory.OFF_HAND_SLOT : key - GLFW.GLFW_KEY_1);
+            ItemStack itemStack = client.player.getInventory().getItem(key == GLFW.GLFW_KEY_0 ? Inventory.SLOT_OFFHAND : key - GLFW.GLFW_KEY_1);
             String itemId = IdPicker.getItemId(itemStack);
 
-            ((ChatScreenAccessor) screen).getChatField().write(itemId);
+            ((ChatScreenAccessor) screen).getChatField().insertText(itemId);
             info.cancel();
         }
     }

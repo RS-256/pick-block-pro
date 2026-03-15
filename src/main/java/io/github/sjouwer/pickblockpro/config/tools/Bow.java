@@ -1,12 +1,12 @@
 package io.github.sjouwer.pickblockpro.config.tools;
 
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.Tooltip;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Items;
 
 public class Bow extends Tool {
     @Tooltip
-    String item = Registries.ITEM.getId(Items.BOW).toString();
+    String item = BuiltInRegistries.ITEM.getKey(Items.BOW).toString();
     int unbreaking = 3;
     int power = 5;
     int punch = 2;

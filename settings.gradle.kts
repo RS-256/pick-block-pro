@@ -17,6 +17,7 @@ stonecutter {
         // Add or remove MC versions to support.
         // See https://stonecutter.kikugie.dev/wiki/start/#choosing-minecraft-versions
         versions(
+            "1.21.3",
             "1.21.11"
         )
         // The version whose source tree lives in src/ (also used as VCS HEAD)
