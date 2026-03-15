@@ -8,10 +8,10 @@ import me.shedaniel.autoconfig.ConfigData;
 import me.shedaniel.autoconfig.annotation.Config;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Category;
 import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.*;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.Arrays;
 import java.util.List;
@@ -181,18 +181,18 @@ public class ModConfig implements ConfigData {
         private boolean slot9 = false;
     }
 
-    public double blockBlockPickRange(PlayerEntity player) {
+    public double blockBlockPickRange(Player player) {
         boolean isCreative = player.isCreative();
         if (!isCreative && blockPicker.useInteractionRange || isCreative && blockPicker.useCreativeInteractionRange) {
-            return player.getBlockInteractionRange();
+            return player.blockInteractionRange();
         }
         return isCreative ? blockPicker.creativeRange : blockPicker.range;
     }
 
-    public double entityBlockPickRange(PlayerEntity player) {
+    public double entityBlockPickRange(Player player) {
         boolean isCreative = player.isCreative();
         if (!isCreative && blockPicker.useInteractionRange || isCreative && blockPicker.useCreativeInteractionRange) {
-            return player.getEntityInteractionRange();
+            return player.entityInteractionRange();
         }
         return isCreative ? blockPicker.creativeRange : blockPicker.range;
     }
@@ -229,16 +229,16 @@ public class ModConfig implements ConfigData {
         return Arrays.asList(blockPicker.entityTagBlacklist.split("\\s*,\\s*"));
     }
 
-    public double blockIdPickRange(PlayerEntity player) {
+    public double blockIdPickRange(Player player) {
         if (idPicker.useInteractionRange) {
-            return player.getBlockInteractionRange();
+            return player.blockInteractionRange();
         }
         return idPicker.range;
     }
 
-    public double entityIdPickRange(PlayerEntity player) {
+    public double entityIdPickRange(Player player) {
         if (idPicker.useInteractionRange) {
-            return player.getEntityInteractionRange();
+            return player.entityInteractionRange();
         }
         return idPicker.range;
     }
@@ -295,16 +295,16 @@ public class ModConfig implements ConfigData {
         return Arrays.asList(idPicker.entityTagBlacklist.split("\\s*,\\s*"));
     }
 
-    public double blockToolPickRange(PlayerEntity player) {
+    public double blockToolPickRange(Player player) {
         if (toolPicker.useInteractionRange) {
-            return player.getBlockInteractionRange();
+            return player.blockInteractionRange();
         }
         return toolPicker.range;
     }
 
-    public double entityToolPickRange(PlayerEntity player) {
+    public double entityToolPickRange(Player player) {
         if (toolPicker.useInteractionRange) {
-            return player.getEntityInteractionRange();
+            return player.entityInteractionRange();
         }
         return toolPicker.range;
     }
@@ -355,18 +355,18 @@ public class ModConfig implements ConfigData {
                     enchantTools(), allowIncompatibleToolEnchantments());
             case SWORD -> toolPicker.weapons.sword.getItemStack(
                     enchantTools(), allowIncompatibleToolEnchantments());
-            case BUCKET -> Items.BUCKET.getDefaultStack();
+            case BUCKET -> Items.BUCKET.getDefaultInstance();
         };
     }
 
     public List<EntityType<?>> getBowPreferenceList() {
         String[] idList = toolPicker.weapons.preferredForBow.split("\\s*,\\s*");
-        return Arrays.stream(idList).map(EntityType::get).flatMap(Optional::stream).toList();
+        return Arrays.stream(idList).map(EntityType::byString).flatMap(Optional::stream).toList();
     }
 
     public List<EntityType<?>> getTridentPreferenceList() {
         String[] idList = toolPicker.weapons.preferredForTrident.split("\\s*,\\s*");
-        return Arrays.stream(idList).map(EntityType::get).flatMap(Optional::stream).toList();
+        return Arrays.stream(idList).map(EntityType::byString).flatMap(Optional::stream).toList();
     }
 
     public boolean enchantWeapons() { return toolPicker.weapons.enchantWeapons; }

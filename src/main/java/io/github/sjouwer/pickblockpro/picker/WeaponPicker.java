@@ -6,53 +6,53 @@ import io.github.sjouwer.pickblockpro.util.EnchantmentUtil;
 import io.github.sjouwer.pickblockpro.util.InfoProvider;
 import io.github.sjouwer.pickblockpro.util.InventoryManager;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.AttributeModifiersComponent;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import static net.minecraft.entity.player.PlayerInventory.MAIN_SIZE;
+import static net.minecraft.world.entity.player.Inventory.INVENTORY_SIZE;
 
 public class WeaponPicker {
-    private static final MinecraftClient client = MinecraftClient.getInstance();
+    private static final Minecraft client = Minecraft.getInstance();
     private static final ModConfig config = PickBlockPro.getConfig();
 
     private static ItemStack findBestWeapon(EntityType<?> entityType) {
-        PlayerInventory inventory = client.player.getInventory();
+        Inventory inventory = client.player.getInventory();
 
         ItemStack bestSword = ItemStack.EMPTY;
         boolean foundSword = false;
         double bestSwordScore = -1;
-        for (int i = 0; i < MAIN_SIZE; i++) {
-            ItemStack itemStack = inventory.getStack(i);
+        for (int i = 0; i < INVENTORY_SIZE; i++) {
+            ItemStack itemStack = inventory.getItem(i);
             double score = calculateWeaponScore(itemStack, entityType);
             if (score <= 0) {
                 continue;
             }
 
             foundSword = true;
-            if (itemStack.getMaxDamage() - itemStack.getDamage() <= config.durabilityThreshold()) {
+            if (itemStack.getMaxDamage() - itemStack.getDamageValue() <= config.durabilityThreshold()) {
                 continue;
             }
 
-            if (score > bestSwordScore || (!bestSword.isEmpty() && score == bestSwordScore && itemStack.getDamage() < bestSword.getDamage())) {
+            if (score > bestSwordScore || (!bestSword.isEmpty() && score == bestSwordScore && itemStack.getDamageValue() < bestSword.getDamageValue())) {
                 bestSword = itemStack;
                 bestSwordScore = score;
             }
         }
 
         if (foundSword && bestSword.isEmpty()) {
-            InfoProvider.sendWarning(Text.translatable("text.pickblockpro.message.allWeaponsBelowThreshold"));
+            InfoProvider.sendWarning(Component.translatable("text.pickblockpro.message.allWeaponsBelowThreshold"));
         }
 
         return bestSword;
@@ -65,12 +65,12 @@ public class WeaponPicker {
         score += EnchantmentUtil.getItemEnchantmentsTotalDamage(itemStack, entityType);
 
         if (config.getBowPreferenceList().contains(entityType)) {
-            score += itemStack.isOf(Items.BOW) ? 200 : 0;
-            score += itemStack.isOf(Items.CROSSBOW) ? 100 : 0;
+            score += itemStack.is(Items.BOW) ? 200 : 0;
+            score += itemStack.is(Items.CROSSBOW) ? 100 : 0;
         }
 
         if (config.getTridentPreferenceList().contains(entityType)) {
-            score += itemStack.isOf(Items.TRIDENT) ? 100 : 0;
+            score += itemStack.is(Items.TRIDENT) ? 100 : 0;
         }
 
         return score;
@@ -78,9 +78,9 @@ public class WeaponPicker {
 
     private static double getBaseDamage(ItemStack stack) {
         List<Double> baseDamage = new ArrayList<>();
-        stack.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT).modifiers().forEach(m -> {
-            if (m.matches(EntityAttributes.ATTACK_DAMAGE, Item.BASE_ATTACK_DAMAGE_MODIFIER_ID)) {
-                baseDamage.add(m.modifier().value());
+        stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers().forEach(m -> {
+            if (m.matches(Attributes.ATTACK_DAMAGE, Item.BASE_ATTACK_DAMAGE_ID)) {
+                baseDamage.add(m.modifier().amount());
             }
         });
 
@@ -94,7 +94,7 @@ public class WeaponPicker {
      */
     public static void giveWeapon(Weapons weapon) {
         if (!client.player.isCreative()) {
-            InfoProvider.sendError(Text.translatable("text.pickblockpro.message.creativeRequired"));
+            InfoProvider.sendError(Component.translatable("text.pickblockpro.message.creativeRequired"));
             return;
         }
 
@@ -138,12 +138,12 @@ public class WeaponPicker {
 
     public static void addConfiguredWeaponsToOpUtilities() {
         if (config.addWeaponsToOpUtilities() && config.enchantWeapons()) {
-            ItemGroupEvents.modifyEntriesEvent(ItemGroups.OPERATOR).register(entries -> {
+            ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register(entries -> {
                 for (Weapons weapon : Weapons.values()) {
                     if (weapon == Weapons.AXE && config.addToolsToOpUtilities()) {
                         continue;
                     }
-                    entries.add(config.getWeaponItemStack(weapon));
+                    entries.accept(config.getWeaponItemStack(weapon));
                 }
             });
         }

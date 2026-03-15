@@ -1,43 +1,43 @@
 package io.github.sjouwer.pickblockpro.util;
 
 import io.github.sjouwer.pickblockpro.PickBlockPro;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public final class InfoProvider {
-    private static final MinecraftClient client = MinecraftClient.getInstance();
+    private static final Minecraft client = Minecraft.getInstance();
 
     private InfoProvider() {
     }
 
-    public static void sendMessage(Text message) {
+    public static void sendMessage(Component component) {
         if (client.player == null) {
-            PickBlockPro.LOGGER.info(message.getString());
+            PickBlockPro.LOGGER.info(component.getString());
             return;
         }
 
-        client.player.sendMessage(message, false);
+        client.player.displayClientMessage(component, false);
     }
 
-    public static void sendWarning(MutableText warningMessage) {
+    public static void sendWarning(MutableComponent warningComponent) {
         if (client.player == null) {
-            PickBlockPro.LOGGER.warn(warningMessage.getString());
+            PickBlockPro.LOGGER.warn(warningComponent.getString());
             return;
         }
 
-        warningMessage.formatted(Formatting.GOLD);
-        client.player.sendMessage(warningMessage, false);
+        warningComponent.withStyle(ChatFormatting.GOLD);
+        client.player.displayClientMessage(warningComponent, false);
     }
 
-    public static void sendError(MutableText errorMessage) {
+    public static void sendError(MutableComponent errorComponent) {
         if (client.player == null) {
-            PickBlockPro.LOGGER.error(errorMessage.getString());
+            PickBlockPro.LOGGER.error(errorComponent.getString());
             return;
         }
 
-        errorMessage.formatted(Formatting.DARK_RED);
-        client.player.sendMessage(errorMessage, false);
+        errorComponent.withStyle(ChatFormatting.DARK_RED);
+        client.player.displayClientMessage(errorComponent, false);
     }
 }

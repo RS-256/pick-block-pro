@@ -1,16 +1,14 @@
 package io.github.sjouwer.pickblockpro.util;
 
 import io.github.sjouwer.pickblockpro.PickBlockPro;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.util.hit.*;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.*;
 
 public final class RaycastUtil {
-    private static final MinecraftClient client = MinecraftClient.getInstance();
+    private static final Minecraft client = Minecraft.getInstance();
 
     private RaycastUtil() {
     }
@@ -24,32 +22,32 @@ public final class RaycastUtil {
      * @return Result of the raycast
      */
     public static HitResult getHit(double blockRange, double entityRange, boolean ignoreFluids, boolean ignoreEntities) {
-        if (client.cameraEntity == null || client.world == null) {
+        if (client.cameraEntity == null || client.level == null) {
             PickBlockPro.LOGGER.error("Tried to raycast outside of play; no world and/or camera");
             return null;
         }
 
-        RaycastContext.FluidHandling fluidHandling = ignoreFluids ? RaycastContext.FluidHandling.NONE : RaycastContext.FluidHandling.ANY;
+        ClipContext.Fluid fluidHandling = ignoreFluids ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY;
         Entity player = client.cameraEntity;
-        float tickDelta = client.getRenderTickCounter().getTickDelta(true);
-        Vec3d vector = player.getRotationVec(tickDelta);
-        Vec3d rayStart = player.getCameraPosVec(tickDelta);
-        Vec3d rayEnd = rayStart.add(vector.multiply(blockRange));
-        BlockHitResult blockHit = client.world.raycast(new RaycastContext(rayStart, rayEnd, RaycastContext.ShapeType.OUTLINE, fluidHandling, player));
+        float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        Vec3 vector = player.getViewVector(tickDelta);
+        Vec3 rayStart = player.getEyePosition(tickDelta);
+        Vec3 rayEnd = rayStart.add(vector.scale(blockRange));
+        BlockHitResult blockHit = client.level.clip(new ClipContext(rayStart, rayEnd, ClipContext.Block.OUTLINE, fluidHandling, player));
 
         if (ignoreEntities) {
             return blockHit;
         }
 
-        Box box = player.getBoundingBox().stretch(vector.multiply(entityRange));
+        AABB box = player.getBoundingBox().expandTowards(vector.scale(entityRange));
         double rangeSquared = entityRange * entityRange;
-        EntityHitResult entityHit = ProjectileUtil.raycast(player, rayStart, rayEnd, box, entityX -> !entityX.isSpectator() && entityX.canHit(), rangeSquared);
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(player, rayStart, rayEnd, box, entityX -> !entityX.isSpectator() && entityX.isPickable(), rangeSquared);
 
         if (entityHit == null) {
             return blockHit;
         }
 
-        if (blockHit.getPos().squaredDistanceTo(player.getPos()) < entityHit.getPos().squaredDistanceTo(player.getPos())) {
+        if (blockHit.getLocation().distanceToSqr(player.position()) < entityHit.getLocation().distanceToSqr(player.position())) {
             return blockHit;
         }
 

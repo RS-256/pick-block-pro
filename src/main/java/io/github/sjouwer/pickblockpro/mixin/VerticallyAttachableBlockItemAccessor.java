@@ -1,12 +1,12 @@
 package io.github.sjouwer.pickblockpro.mixin;
 
-import net.minecraft.block.Block;
-import net.minecraft.item.VerticallyAttachableBlockItem;
+import net.minecraft.world.item.StandingAndWallBlockItem;
+import net.minecraft.world.level.block.Block;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(VerticallyAttachableBlockItem.class)
+@Mixin(StandingAndWallBlockItem.class)
 public interface VerticallyAttachableBlockItemAccessor {
-    @Accessor
+    @Accessor("wallBlock")
     Block getWallBlock();
 }

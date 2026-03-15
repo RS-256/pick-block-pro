@@ -6,36 +6,38 @@ import io.github.sjouwer.pickblockpro.config.PickBlockOverrides;
 import io.github.sjouwer.pickblockpro.util.*;
 import net.fabricmc.fabric.api.event.client.player.ClientPickBlockApplyCallback;
 import net.fabricmc.fabric.api.event.client.player.ClientPickBlockGatherCallback;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.FallingBlockEntity;
-import net.minecraft.entity.decoration.GlowItemFrameEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
-import net.minecraft.entity.decoration.painting.PaintingVariant;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.hit.*;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.decoration.GlowItemFrame;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.decoration.Painting;
+import net.minecraft.world.entity.decoration.PaintingVariant;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
 public class BlockPicker {
-    private static final MinecraftClient client = MinecraftClient.getInstance();
+    private static final Minecraft client = Minecraft.getInstance();
     private static final ModConfig config = PickBlockPro.getConfig();
 
     private BlockPicker() {
@@ -45,14 +47,14 @@ public class BlockPicker {
      * Provide the player with the item of the block or entity they are looking at
      */
     public static void pickBlock() {
-        PlayerEntity player = client.player;
-        if (player == null || client.world == null) {
+        Player player = client.player;
+        if (player == null || client.level == null) {
             PickBlockPro.LOGGER.error("Pick Block called outside of play; no world and/or player");
             return;
         }
 
         if (!config.blockPickEntities() && !config.blockPickBlocks()) {
-            InfoProvider.sendError(Text.translatable("text.pickblockpro.message.nothingToPick"));
+            InfoProvider.sendError(Component.translatable("text.pickblockpro.message.nothingToPick"));
             return;
         }
 
@@ -92,18 +94,18 @@ public class BlockPicker {
         }
 
         if (item.isEmpty()) {
-            item = entity.getPickBlockStack();
+            item = entity.getPickResult();
         }
 
         if (item != null && client.player.isCreative() && Screen.hasControlDown()) {
             switch (entity) {
-                case ItemFrameEntity itemFrame -> item = createFramedItemStack(itemFrame);
-                case PaintingEntity paintingEntity -> item = createPaintingVariantStack(paintingEntity);
+                case ItemFrame itemFrame -> item = createFramedItemStack(itemFrame);
+                case Painting paintingEntity -> item = createPaintingVariantStack(paintingEntity);
                 default -> DataComponentUtil.setEntityData(item, entity, true);
             }
         }
 
-        if (entity instanceof PlayerEntity player) {
+        if (entity instanceof Player player) {
             item = new ItemStack(Items.PLAYER_HEAD);
             DataComponentUtil.setSkullOwner(item, player);
         }
@@ -115,29 +117,29 @@ public class BlockPicker {
         return item == null ? ItemStack.EMPTY : item;
     }
 
-    private static ItemStack createFramedItemStack(ItemFrameEntity itemFrame) {
-        ItemStack itemFrameStack = new ItemStack(itemFrame instanceof GlowItemFrameEntity ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME);
-        ItemStack framedItem = itemFrame.getHeldItemStack();
-        if (framedItem.isOf(Items.AIR)) {
+    private static ItemStack createFramedItemStack(ItemFrame itemFrame) {
+        ItemStack itemFrameStack = new ItemStack(itemFrame instanceof GlowItemFrame ? Items.GLOW_ITEM_FRAME : Items.ITEM_FRAME);
+        ItemStack framedItem = itemFrame.getItem();
+        if (framedItem.is(Items.AIR)) {
             return itemFrameStack;
         }
 
-        MutableText name = Text.translatable("text.pickblockpro.itemName.framed", framedItem.getName());
-        name.setStyle(Style.EMPTY.withItalic(false).withColor(Formatting.YELLOW));
-        itemFrameStack.set(DataComponentTypes.CUSTOM_NAME, name);
+        MutableComponent name = Component.translatable("text.pickblockpro.itemName.framed", framedItem.getHoverName());
+        name.setStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.YELLOW));
+        itemFrameStack.set(DataComponents.CUSTOM_NAME, name);
 
         DataComponentUtil.setEntityData(itemFrameStack, itemFrame, false);
         return itemFrameStack;
     }
 
-    private static ItemStack createPaintingVariantStack(PaintingEntity painting) {
+    private static ItemStack createPaintingVariantStack(Painting painting) {
         ItemStack paintingStack = new ItemStack(Items.PAINTING);
-        Optional<RegistryKey<PaintingVariant>> key = painting.getVariant().getKey();
+        Optional<ResourceKey<PaintingVariant>> key = painting.getVariant().unwrapKey();
         if (key.isPresent()) {
-            String translationKey = key.get().getValue().toTranslationKey("painting", "title");
-            MutableText name = Text.translatable(translationKey);
-            name.setStyle(Style.EMPTY.withItalic(false).withColor(Formatting.YELLOW));
-            paintingStack.set(DataComponentTypes.CUSTOM_NAME, name);
+            String translationKey = key.get().location().toLanguageKey("painting", "title");
+            MutableComponent name = Component.translatable(translationKey);
+            name.setStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.YELLOW));
+            paintingStack.set(DataComponents.CUSTOM_NAME, name);
         }
 
         DataComponentUtil.setEntityData(paintingStack, painting, false);
@@ -155,7 +157,7 @@ public class BlockPicker {
 
     private static ItemStack getBlockItemStack(HitResult hit, ItemStack item) {
         BlockPos blockPos = ((BlockHitResult) hit).getBlockPos();
-        BlockState state = client.world.getBlockState(blockPos);
+        BlockState state = client.level.getBlockState(blockPos);
         Block block = state.getBlock();
 
         ItemStack override = PickBlockOverrides.getBlockOverride(block);
@@ -163,18 +165,18 @@ public class BlockPicker {
             item = override;
         }
 
-        if (item.isEmpty() && block instanceof FluidBlock) {
-            item = state.getFluidState().getFluid().getBucketItem().getDefaultStack();
+        if (item.isEmpty() && block instanceof LiquidBlock) {
+            item = state.getFluidState().getType().getBucket().getDefaultInstance();
         }
 
         if (item.isEmpty()) {
-            item = block.getPickStack(client.world, blockPos, state);
+            item = block.getCloneItemStack(client.level, blockPos, state);
         }
 
         if (!item.isEmpty() && client.player.isCreative()) {
             if (Screen.hasControlDown() && state.hasBlockEntity()) {
-                BlockEntity blockEntity = client.world.getBlockEntity(blockPos);
-                DataComponentUtil.setBlockEntityData(item, blockEntity, client.world.getRegistryManager(), true);
+                BlockEntity blockEntity = client.level.getBlockEntity(blockPos);
+                DataComponentUtil.setBlockEntityData(item, blockEntity, client.level.registryAccess(), true);
             }
             if (Screen.hasAltDown()) {
                 DataComponentUtil.setBlockStateData(item, state, true);
@@ -186,25 +188,25 @@ public class BlockPicker {
 
     private static ItemStack getLightFromSunOrMoon() {
         //Make sure we're in the overworld
-        if (client.world.getRegistryKey() != World.OVERWORLD) {
+        if (client.level.registryAccess() != Level.OVERWORLD) {
             return ItemStack.EMPTY;
         }
 
         //Do another raycast with a longer reach to make sure there is nothing in the way of the sun or moon
-        int distance = client.options.getViewDistance().getValue() * 32;
+        int distance = client.options.renderDistance().get() * 32;
         HitResult hit = RaycastUtil.getHit(distance, distance, false, false);
         if (hit == null || hit.getType() != HitResult.Type.MISS) {
             return ItemStack.EMPTY;
         }
 
-        float tickDelta = client.getRenderTickCounter().getTickDelta(true);
-        double skyAngle = client.world.getSkyAngle(tickDelta) + .25;
+        float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+        double skyAngle = client.level.getTimeOfDay(tickDelta) + .25;
         if (skyAngle > 1) {
             skyAngle --;
         }
         skyAngle *= 360;
 
-        Vec3d playerVector = client.player.getRotationVec(tickDelta);
+        Vec3 playerVector = client.player.getViewVector(tickDelta);
         double playerAngle = Math.atan2(playerVector.y, playerVector.x) * 180 / Math.PI;
         if (playerAngle < 0) {
             playerAngle += 360;
@@ -226,11 +228,11 @@ public class BlockPicker {
     }
 
     private static ItemStack giveOrCycleLight(int lightLvl) {
-        PlayerEntity player = client.player;
-        ItemStack mainHandStack = player.getMainHandStack();
-        if (mainHandStack.isOf(Items.LIGHT) && player.isCreative()) {
+        Player player = client.player;
+        ItemStack mainHandStack = player.getMainHandItem();
+        if (mainHandStack.is(Items.LIGHT) && player.isCreative()) {
             DataComponentUtil.cycleLightLevel(mainHandStack);
-            InventoryManager.updateCreativeSlot(player.getInventory().selectedSlot);
+            InventoryManager.updateCreativeSlot(player.getInventory().selected);
             return ItemStack.EMPTY;
         }
 

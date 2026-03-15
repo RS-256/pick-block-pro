@@ -3,9 +3,9 @@ package io.github.sjouwer.pickblockpro.mixin.compat.clothconfig;
 import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.util.EnchantmentUtil;
 import me.shedaniel.autoconfig.gui.DefaultGuiTransformers;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -18,22 +18,22 @@ public class DefaultGuiTransformersMixin {
      * This is needed because Auto Config doesn't allow specifying your own translation keys
      */
     @ModifyVariable(method = "tryApplyTooltip", at = @At("HEAD"), argsOnly = true)
-    private static Text[] tryApplyCustomTooltip(Text[] text) {
-        if (text.length > 0 && text[0].getContent() instanceof TranslatableTextContent translatable && translatable.getKey().contains(PickBlockPro.NAMESPACE)) {
+    private static Component[] tryApplyCustomTooltip(Component[] components) {
+        if (components.length > 0 && components[0].getContents() instanceof TranslatableContents translatable && translatable.getKey().contains(PickBlockPro.NAMESPACE)) {
             String key = translatable.getKey();
             if (key.endsWith("@Tooltip")) {
                 key = key.substring(0, key.lastIndexOf('.'));
             }
 
             String fieldName = key.substring(key.lastIndexOf('.') + 1);
-            Identifier id = Identifier.tryParse(fieldName.toLowerCase());
-            if (EnchantmentUtil.isVanillaEnchantment(id) || fieldName.equals("item")) {
+            ResourceLocation resourceLocation = ResourceLocation.tryParse(fieldName.toLowerCase());
+            if (EnchantmentUtil.isVanillaEnchantment(resourceLocation) || fieldName.equals("item")) {
                 String baseKey = key.substring(0, key.lastIndexOf('.'));
-                Text toolOrWeapon = Text.translatable(baseKey);
-                return new Text[]{ Text.translatable("text.autoconfig.pickblockpro/config.option.toolPicker." + fieldName + ".@Tooltip", toolOrWeapon) };
+                Component toolOrWeapon = Component.translatable(baseKey);
+                return new Component[]{ Component.translatable("text.autoconfig.pickblockpro/config.option.toolPicker." + fieldName + ".@Tooltip", toolOrWeapon) };
             }
         }
 
-        return text;
+        return components;
     }
 }
