@@ -1,12 +1,12 @@
 package io.github.sjouwer.pickblockpro.util;
 
-import net.minecraft.advancements.critereon.EntityPredicate;
+import net.minecraft.advancements.criterion.EntityPredicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -26,14 +26,14 @@ public class EnchantmentUtil {
     }
 
     public static Holder<Enchantment> getHolder(String name) {
-        return getHolder(ResourceLocation.tryParse(name));
+        return getHolder(Identifier.tryParse(name));
     }
 
     public static Holder<Enchantment> getHolder(ResourceKey<Enchantment> key) {
-        return getHolder(key.location());
+        return getHolder(key.identifier());
     }
 
-    public static Holder<Enchantment> getHolder(ResourceLocation resourceLocation) {
+    public static Holder<Enchantment> getHolder(Identifier resourceLocation) {
         if (client.level == null) {
             return null;
         }
@@ -55,13 +55,13 @@ public class EnchantmentUtil {
         return enchantmentsMutable.getLevel(getHolder(key));
     }
 
-    public static boolean isVanillaEnchantment(ResourceLocation resourceLocation) {
+    public static boolean isVanillaEnchantment(Identifier resourceLocation) {
         try {
             Field[] enchantments = Enchantments.class.getDeclaredFields();
             for(Field enchantment: enchantments) {
                 if (enchantment.getType().equals(ResourceKey.class)) {
                     ResourceKey<?> key = (ResourceKey<?>) enchantment.get(Enchantments.class);
-                    if (key.location().equals(resourceLocation)) return true;
+                    if (key.identifier().equals(resourceLocation)) return true;
                 }
             }
         }

@@ -79,12 +79,12 @@ public class IdPicker {
     }
 
     private static Component getEntityDataAsText(Entity entity) {
-        return (Screen.hasControlDown() && config.tagPickerEnabled()) ? getEntityTag(entity) : getEntityId(entity);
+        return (KeyUtil.isCtrlDown() && config.tagPickerEnabled()) ? getEntityTag(entity) : getEntityId(entity);
     }
 
     private static Component getBlockDataAsText(BlockPos blockPos) {
         BlockState blockState = client.level.getBlockState(blockPos);
-        if (Screen.hasControlDown() && config.tagPickerEnabled() && blockState.hasBlockEntity()) {
+        if (KeyUtil.isCtrlDown() && config.tagPickerEnabled() && blockState.hasBlockEntity()) {
             BlockEntity blockEntity = client.level.getBlockEntity(blockPos);
             return getBlockEntityTag(blockEntity);
         }

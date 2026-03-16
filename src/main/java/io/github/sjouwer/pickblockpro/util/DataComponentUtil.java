@@ -10,11 +10,11 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.Saddleable;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SkullBlockEntity;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 import java.util.HashMap;
 import java.util.List;
@@ -47,7 +48,7 @@ public class DataComponentUtil {
             return;
         }
 
-        stack.set(DataComponents.ENTITY_DATA, CustomData.of(entityCompound));
+        stack.set(DataComponents.ENTITY_DATA, TypedEntityData.of(entity.getType(), entityCompound));
 
         if (addLore) {
             addLore(stack, "+Entity Data");
@@ -55,16 +56,23 @@ public class DataComponentUtil {
     }
 
     public static CompoundTag getEntityNbt(Entity entity) {
-        CompoundTag entityCompound = entity.saveWithoutId(new CompoundTag());
+        TagValueOutput output = TagValueOutput.createWithContext(
+                ProblemReporter.DISCARDING,
+                entity.level().registryAccess()
+        );
+        entity.saveWithoutId(output);
+        CompoundTag entityCompound = output.buildResult();
 
+        /*
         if (entity instanceof Saddleable saddleable && saddleable.isSaddled()) {
             CompoundTag saddleCompound = new CompoundTag();
             saddleCompound.putString(ID_KEY, Items.SADDLE.toString());
             saddleCompound.putInt(COUNT_KEY, 1);
             entityCompound.put("SaddleItem", saddleCompound);
         }
+         */
 
-        ResourceLocation resourceLocation = EntityType.getKey(entity.getType());
+        Identifier resourceLocation = EntityType.getKey(entity.getType());
         entityCompound.putString(ID_KEY, resourceLocation.toString());
 
         return entityCompound;
@@ -73,9 +81,14 @@ public class DataComponentUtil {
     @SuppressWarnings("deprecation")
     public static void setBlockEntityData(ItemStack stack, BlockEntity blockEntity, RegistryAccess registryAccess, boolean addLore) {
         boolean dataAdded = false;
+        TagValueOutput output = TagValueOutput.createWithContext(
+                ProblemReporter.DISCARDING,
+                registryAccess
+        );
+        blockEntity.saveWithFullMetadata(output);
+        blockEntity.removeComponentsFromTag(output);
+        CompoundTag blockEntityCompound = output.buildResult();
 
-        CompoundTag blockEntityCompound = blockEntity.saveCustomAndMetadata(registryAccess);
-        blockEntity.removeComponentsFromTag(blockEntityCompound);
         config.blockEntityTagBlacklist().forEach(blockEntityCompound::remove);
         if (blockEntity instanceof SkullBlockEntity) {
             blockEntityCompound.remove("x");
@@ -84,7 +97,7 @@ public class DataComponentUtil {
         }
 
         if (!blockEntityCompound.isEmpty()) {
-            BlockItem.setBlockEntityData(stack, blockEntity.getType(), blockEntityCompound);
+            BlockItem.setBlockEntityData(stack, blockEntity.getType(), output);
             dataAdded = true;
         }
 
@@ -180,8 +193,7 @@ public class DataComponentUtil {
 
     public static void setSkullOwner(ItemStack skull, Player player) {
         GameProfile profile = player.getGameProfile();
-        ResolvableProfile component = new ResolvableProfile(StringUtil.isValidPlayerName(profile.getName()) ?
-            Optional.of(profile.getName()) : Optional.empty(), Optional.of(profile.getId()), profile.getProperties());
+        ResolvableProfile component = ResolvableProfile.createResolved(profile);
         skull.set(DataComponents.PROFILE, component);
     }
 

@@ -8,6 +8,7 @@ import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.config.ModConfig;
 import io.github.sjouwer.pickblockpro.util.InventoryManager;
 import io.github.sjouwer.pickblockpro.util.DataComponentUtil;
+import io.github.sjouwer.pickblockpro.util.KeyUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -54,11 +55,11 @@ public class WorldUtilsMixin {
             }
 
             if (isCreative) {
-                if (Screen.hasControlDown() && state.hasBlockEntity()) {
+                if (KeyUtil.isCtrlDown() && state.hasBlockEntity()) {
                     BlockEntity blockEntity = world.getBlockEntity(pos);
                     DataComponentUtil.setBlockEntityData(stack, blockEntity, mc.level.registryAccess(), true);
                 }
-                if (Screen.hasAltDown()) {
+                if (KeyUtil.isAltDown()) {
                     DataComponentUtil.setBlockStateData(stack, state, true);
                 }
             }

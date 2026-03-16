@@ -22,13 +22,13 @@ public final class RaycastUtil {
      * @return Result of the raycast
      */
     public static HitResult getHit(double blockRange, double entityRange, boolean ignoreFluids, boolean ignoreEntities) {
-        if (client.cameraEntity == null || client.level == null) {
+        if (client.getCameraEntity() == null || client.level == null) {
             PickBlockPro.LOGGER.error("Tried to raycast outside of play; no world and/or camera");
             return null;
         }
 
         ClipContext.Fluid fluidHandling = ignoreFluids ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY;
-        Entity player = client.cameraEntity;
+        Entity player = client.getCameraEntity();
         float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
         Vec3 vector = player.getViewVector(tickDelta);
         Vec3 rayStart = player.getEyePosition(tickDelta);

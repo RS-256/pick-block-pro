@@ -4,7 +4,7 @@ plugins {
     // id("me.modmuss50.mod-publish-plugin") version "1.1.0" apply false  // uncomment to enable publishing
 }
 
-stonecutter active "1.21.3"
+stonecutter active "1.21.11"
 
 // ---------------------------------------------------------------
 // Stonecutter parameters - available in every versioned subproject
@@ -17,11 +17,11 @@ stonecutter parameters {
     dependencies["fapi"] = node.project.property("deps.fabric_api") as String
 
     // As Mojang has carried out a simple refactoring, this can be resolved simply by replacing the text
-    // replacements {
-    //     string(current.parsed >= "1.21.11") {
-    //         replace("ResourceLocation", "Identifier")
-    //     }
-    // }
+     replacements {
+         string(current.parsed >= "1.21.11") {
+             replace("ResourceLocation", "Identifier")
+         }
+     }
 }
 
 // ---------------------------------------------------------------

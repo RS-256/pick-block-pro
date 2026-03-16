@@ -5,7 +5,7 @@ import io.github.sjouwer.pickblockpro.util.EnchantmentUtil;
 import me.shedaniel.autoconfig.gui.DefaultGuiTransformers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -26,7 +26,7 @@ public class DefaultGuiTransformersMixin {
             }
 
             String fieldName = key.substring(key.lastIndexOf('.') + 1);
-            ResourceLocation resourceLocation = ResourceLocation.tryParse(fieldName.toLowerCase());
+            Identifier resourceLocation = Identifier.tryParse(fieldName.toLowerCase());
             if (EnchantmentUtil.isVanillaEnchantment(resourceLocation) || fieldName.equals("item")) {
                 String baseKey = key.substring(0, key.lastIndexOf('.'));
                 Component toolOrWeapon = Component.translatable(baseKey);

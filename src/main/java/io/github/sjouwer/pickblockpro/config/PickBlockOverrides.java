@@ -15,7 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -145,7 +145,7 @@ public class PickBlockOverrides {
     }
 
     private static Block idToBlock(String id) {
-        ResourceLocation resourceLocation = stringToId(id);
+        Identifier resourceLocation = stringToId(id);
         Block block = BuiltInRegistries.BLOCK.getValue(resourceLocation);
         if (block.equals(Blocks.AIR)) {
             InfoProvider.sendWarning(Component.literal("Failed to parse Block ID: " + id));
@@ -184,10 +184,10 @@ public class PickBlockOverrides {
         return ItemStack.EMPTY;
     }
 
-    private static ResourceLocation stringToId(String id) {
-        ResourceLocation resourceLocation = ResourceLocation.tryParse(id);
+    private static Identifier stringToId(String id) {
+        Identifier resourceLocation = Identifier.tryParse(id);
         if (resourceLocation == null) {
-            return ResourceLocation.parse("minecraft:air");
+            return Identifier.parse("minecraft:air");
         }
         return resourceLocation;
     }

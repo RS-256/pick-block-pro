@@ -4,8 +4,6 @@ import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.config.ModConfig;
 import io.github.sjouwer.pickblockpro.config.PickBlockOverrides;
 import io.github.sjouwer.pickblockpro.util.*;
-import net.fabricmc.fabric.api.event.client.player.ClientPickBlockApplyCallback;
-import net.fabricmc.fabric.api.event.client.player.ClientPickBlockGatherCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -13,22 +11,25 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.decoration.GlowItemFrame;
 import net.minecraft.world.entity.decoration.ItemFrame;
-import net.minecraft.world.entity.decoration.Painting;
-import net.minecraft.world.entity.decoration.PaintingVariant;
+import net.minecraft.world.entity.decoration.painting.Painting;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -62,8 +63,7 @@ public class BlockPicker {
         if (hit == null) {
             return;
         }
-
-        ItemStack item = ClientPickBlockGatherCallback.EVENT.invoker().pick(player, hit);
+        ItemStack item = ItemStack.EMPTY;
         if (hit.getType() == HitResult.Type.ENTITY) {
             item = getEntityItemStack(hit, item);
         }
@@ -74,10 +74,6 @@ public class BlockPicker {
 
         if (item.isEmpty() && hit.getType() == HitResult.Type.MISS && config.blockPickLight()) {
             item = getLightFromSunOrMoon();
-        }
-
-        if (!item.isEmpty()) {
-            item = ClientPickBlockApplyCallback.EVENT.invoker().pick(player, hit, item);
         }
 
         if (!item.isEmpty()) {
@@ -97,7 +93,7 @@ public class BlockPicker {
             item = entity.getPickResult();
         }
 
-        if (item != null && client.player.isCreative() && Screen.hasControlDown()) {
+        if (item != null && client.player.isCreative() && KeyUtil.isCtrlDown()) {
             switch (entity) {
                 case ItemFrame itemFrame -> item = createFramedItemStack(itemFrame);
                 case Painting paintingEntity -> item = createPaintingVariantStack(paintingEntity);
@@ -136,7 +132,7 @@ public class BlockPicker {
         ItemStack paintingStack = new ItemStack(Items.PAINTING);
         Optional<ResourceKey<PaintingVariant>> key = painting.getVariant().unwrapKey();
         if (key.isPresent()) {
-            String translationKey = key.get().location().toLanguageKey("painting", "title");
+            String translationKey = key.get().identifier().toLanguageKey("painting", "title");
             MutableComponent name = Component.translatable(translationKey);
             name.setStyle(Style.EMPTY.withItalic(false).withColor(ChatFormatting.YELLOW));
             paintingStack.set(DataComponents.CUSTOM_NAME, name);
@@ -148,7 +144,7 @@ public class BlockPicker {
 
     private static ItemStack getFallingBlockItemStack(FallingBlockEntity fallingBlock) {
         ItemStack item = new ItemStack(fallingBlock.getBlockState().getBlock());
-        if (client.player.isCreative() && Screen.hasAltDown()) {
+        if (client.player.isCreative() && KeyUtil.isAltDown()) {
             DataComponentUtil.setBlockStateData(item, fallingBlock.getBlockState(), true);
         }
 
@@ -170,15 +166,15 @@ public class BlockPicker {
         }
 
         if (item.isEmpty()) {
-            item = block.getCloneItemStack(client.level, blockPos, state);
+            item = state.getCloneItemStack(client.level, blockPos, false);
         }
 
         if (!item.isEmpty() && client.player.isCreative()) {
-            if (Screen.hasControlDown() && state.hasBlockEntity()) {
+            if (KeyUtil.isCtrlDown() && state.hasBlockEntity()) {
                 BlockEntity blockEntity = client.level.getBlockEntity(blockPos);
                 DataComponentUtil.setBlockEntityData(item, blockEntity, client.level.registryAccess(), true);
             }
-            if (Screen.hasAltDown()) {
+            if (KeyUtil.isAltDown()) {
                 DataComponentUtil.setBlockStateData(item, state, true);
             }
         }
@@ -200,7 +196,16 @@ public class BlockPicker {
         }
 
         float tickDelta = client.getDeltaTracker().getGameTimeDeltaPartialTick(true);
-        double skyAngle = client.level.getTimeOfDay(tickDelta) + .25;
+        long dayTime = client.level.getDayTime();
+
+        if (client.level.dimensionType().hasFixedTime()) {
+            return ItemStack.EMPTY;
+        }
+
+        double d = Mth.frac((double) dayTime / (double)24000.0F - (double)0.25F);
+        double e = (double)0.5F - Math.cos(d * Math.PI) / (double)2.0F;
+
+        double skyAngle = (float)(d * (double)2.0F + e) / 3.0F + .25;
         if (skyAngle > 1) {
             skyAngle --;
         }
@@ -232,7 +237,7 @@ public class BlockPicker {
         ItemStack mainHandStack = player.getMainHandItem();
         if (mainHandStack.is(Items.LIGHT) && player.isCreative()) {
             DataComponentUtil.cycleLightLevel(mainHandStack);
-            InventoryManager.updateCreativeSlot(player.getInventory().selected);
+            InventoryManager.updateCreativeSlot(player.getInventory().getSelectedSlot());
             return ItemStack.EMPTY;
         }
 

@@ -20,10 +20,11 @@ public class DecorationItemMixin {
      * Added this mixin because CTRL + Entity Pick on a painting will give the painting with the title in
      * the item name to make it easier to distinguish from other paintings inside the hotbar/inventory.
      */
-    @Inject(method="appendHoverText", at=@At("TAIL"))
-    public void removeTitleTooltip(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag type, CallbackInfo ci) {
-        if (tooltip.size() > 1 && stack.getHoverName().getString().equals(tooltip.get(1).getString())) {
-            tooltip.remove(1);
-        }
-    }
+    //idk how to fix this
+//    @Inject(method="appendHoverText", at=@At("TAIL"))
+//    public void removeTitleTooltip(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag type, CallbackInfo ci) {
+//        if (tooltip.size() > 1 && stack.getHoverName().getString().equals(tooltip.get(1).getString())) {
+//            tooltip.remove(1);
+//        }
+//    }
 }

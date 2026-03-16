@@ -2,10 +2,12 @@ package io.github.sjouwer.pickblockpro.mixin;
 
 import io.github.sjouwer.pickblockpro.PickBlockPro;
 import io.github.sjouwer.pickblockpro.picker.IdPicker;
+import io.github.sjouwer.pickblockpro.util.KeyUtil;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,14 +26,16 @@ public class KeyboardMixin {
      * Mixin to provide the item ID directly in chat when using CTRL + hotbarslot when chat is open
      */
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
-    public void getHotbarItemId(long window, int key, int scancode, int action, int modifiers, final CallbackInfo info) {
+    public void getHotbarItemId(long l, int i, KeyEvent keyEvent, CallbackInfo ci) {
         Screen screen = client.screen;
+        int key = keyEvent.key();
         if (PickBlockPro.getConfig().hotbarPickerEnabled() &&
                 screen instanceof ChatScreen &&
-                Screen.hasControlDown() &&
-                !Screen.hasAltDown() &&
-                !Screen.hasShiftDown() &&
-                action == GLFW.GLFW_PRESS &&
+                keyEvent.hasControlDown() &&
+                !keyEvent.hasAltDown() &&
+                !keyEvent.hasShiftDown() &&
+                !KeyUtil.isAltDown() &&
+                !KeyUtil.isShiftDown() &&
                 key >= GLFW.GLFW_KEY_0 &&
                 key <= GLFW.GLFW_KEY_9 &&
                 client.player != null) {
@@ -40,7 +44,7 @@ public class KeyboardMixin {
             String itemId = IdPicker.getItemId(itemStack);
 
             ((ChatScreenAccessor) screen).getChatField().insertText(itemId);
-            info.cancel();
+            ci.cancel();
         }
     }
 }

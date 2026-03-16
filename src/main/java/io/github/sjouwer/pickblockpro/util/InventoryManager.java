@@ -31,16 +31,16 @@ public final class InventoryManager {
         }
 
         Inventory inventory = client.player.getInventory();
-        int selectedSlot = inventory.selected;
+        int selectedSlot = inventory.getSelectedSlot();
         pickOrPlaceItemInInventory(item, inventory);
-        int newSelectedSlot = inventory.selected;
+        int newSelectedSlot = inventory.getSelectedSlot();
 
         if (config.stayInSameSlot() &&
                 selectedSlot != newSelectedSlot &&
                 !isHotbarSlotLocked(selectedSlot) &&
                 !isHotbarSlotLocked(newSelectedSlot)) {
             swapSlot(selectedSlot, newSelectedSlot);
-            inventory.selected = selectedSlot;
+            inventory.setSelectedSlot(selectedSlot);
         }
     }
 
@@ -55,7 +55,7 @@ public final class InventoryManager {
 
         //Item is already in hotbar
         if (Inventory.isHotbarSlot(stackSlot)) {
-            inventory.selected = stackSlot;
+            inventory.setSelectedSlot(stackSlot);
             return;
         }
 
@@ -66,15 +66,15 @@ public final class InventoryManager {
 
         //Item is already inside the inventory, need to swap it to the hotbar
         if (stackSlot >= HOTBAR_SIZE) {
-            swapSlot(inventory.selected, stackSlot);
+            swapSlot(inventory.getSelectedSlot(), stackSlot);
             return;
         }
 
         //Add new item when the player is in creative and the item isn't yet inside the inventory
         if (isCreative) {
-            int currentSlot = inventory.selected;
+            int currentSlot = inventory.getSelectedSlot();
             int emptySlot = inventory.getFreeSlot();
-            inventory.setPickedItem(item);
+            inventory.setSelectedItem(item);
             updateCreativeSlot(currentSlot);
             if (emptySlot >= HOTBAR_SIZE) {
                 updateCreativeSlot(emptySlot);
@@ -133,7 +133,7 @@ public final class InventoryManager {
             return false;
         }
 
-        inventory.selected = slot;
+        inventory.setSelectedSlot(slot);
         return true;
     }
 
@@ -146,7 +146,7 @@ public final class InventoryManager {
         if (client.player == null) return -1;
 
         Inventory inventory = client.player.getInventory();
-        int slot = inventory.selected;
+        int slot = inventory.getSelectedSlot();
         int tries = 0;
         while (!inventory.getItem(slot).isEmpty() && tries < HOTBAR_SIZE) {
             tries++; slot++;
@@ -166,7 +166,7 @@ public final class InventoryManager {
     public static int findUnlockedHotbarSlot() {
         if (client.player == null) return -1;
 
-        int slot = client.player.getInventory().selected;
+        int slot = client.player.getInventory().getSelectedSlot();
         int tries = 0;
         while (isHotbarSlotLocked(slot) && tries < HOTBAR_SIZE) {
             tries++; slot++;

@@ -5,10 +5,11 @@ import io.github.sjouwer.pickblockpro.picker.*;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class KeyBindings {
-    private static final String CATEGORY = "key.categories." + PickBlockPro.NAMESPACE;
+    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.parse("key.categories." + PickBlockPro.NAMESPACE));
     private static final String BASE_KEY = "key." + PickBlockPro.NAMESPACE;
 
     private KeyBindings() {

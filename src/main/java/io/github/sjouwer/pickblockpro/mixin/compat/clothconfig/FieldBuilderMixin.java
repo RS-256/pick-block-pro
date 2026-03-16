@@ -5,7 +5,7 @@ import io.github.sjouwer.pickblockpro.util.EnchantmentUtil;
 import me.shedaniel.clothconfig2.impl.builders.FieldBuilder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -33,7 +33,7 @@ public class FieldBuilderMixin {
                 info.setReturnValue(Component.translatable("text.autoconfig.pickblockpro/config.option.toolPicker.item"));
             }
 
-            ResourceLocation resourceLocation = ResourceLocation.tryParse(fieldName.toLowerCase());
+            Identifier resourceLocation = Identifier.tryParse(fieldName.toLowerCase());
             if (EnchantmentUtil.isVanillaEnchantment(resourceLocation)) {
                 info.setReturnValue(Component.translatable("enchantment.minecraft." + fieldName));
             }
